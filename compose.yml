@@ -1,0 +1,41 @@
+services:
+  mysql-db:
+    image: mysql:8.0
+    container_name: msme-mysql-db
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: rootpassword
+      MYSQL_DATABASE: msme_underwriting
+    ports:
+      - "3308:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+      - ./schema.sql:/docker-entrypoint-initdb.d/schema.sql:ro
+    healthcheck:
+      test: [ "CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-prootpassword" ]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  underwriting-api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: msme-underwriting-api
+    restart: unless-stopped
+    depends_on:
+      mysql-db:
+        condition: service_healthy
+    ports:
+      - "8001:8001"
+    environment:
+      GROQ_API_KEY: ${GROQ_API_KEY}
+      MYSQL_URL: mysql+pymysql://root:rootpassword@mysql-db:3306/msme_underwriting
+      ANONYMIZED_TELEMETRY: "False"
+    volumes:
+      - chroma_data:/app/chroma_db
+
+volumes:
+  mysql_data:
+  chroma_data:
+
